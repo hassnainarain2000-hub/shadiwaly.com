@@ -49,13 +49,13 @@ export const resetPasswordSchema = z
   .refine((input) => input.password === input.confirmPassword, { path: ['confirmPassword'] });
 
 export const otpRequestSchema = z.object({
-  phone: phoneField,
+  email: emailField,
   language: z.enum(localeValues).default('en'),
   turnstileToken: turnstileField,
 });
 
 export const otpVerifySchema = z.object({
-  phone: phoneField,
+  email: emailField,
   code: z.string().regex(/^\d{6}$/),
   language: z.enum(localeValues).default('en'),
 });

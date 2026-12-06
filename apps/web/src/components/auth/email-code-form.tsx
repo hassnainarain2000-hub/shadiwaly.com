@@ -9,23 +9,22 @@ import { useAuthError } from '@/lib/auth/use-auth-error';
 import { useRouter } from '@/i18n/navigation';
 
 import { AuthInput } from './auth-input';
-import { DialPhone } from './dial-phone';
 import { Turnstile } from './turnstile';
 
-type PhoneFormProps = {
+type EmailCodeFormProps = {
+  initialEmail: string;
   turnstileSiteKey: string | null;
 };
 
-type ApiResponse = { ok?: boolean; error?: string; field?: string; attached?: boolean };
+type ApiResponse = { ok?: boolean; error?: string; field?: string };
 
-export function PhoneForm({ turnstileSiteKey }: PhoneFormProps) {
+export function EmailCodeForm({ initialEmail, turnstileSiteKey }: EmailCodeFormProps) {
   const t = useTranslations('auth');
   const errorText = useAuthError();
   const router = useRouter();
   const locale = useLocale();
 
-  const [dial, setDial] = useState('+92');
-  const [number, setNumber] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState('');
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [stage, setStage] = useState<'idle' | 'sent'>('idle');
@@ -33,19 +32,17 @@ export function PhoneForm({ turnstileSiteKey }: PhoneFormProps) {
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const phone = `${dial}${number.replace(/\D/g, '')}`;
-
   const request = async () => {
     setError(null);
 
     const parsed = otpRequestSchema.safeParse({
-      phone,
+      email,
       language: locale,
       turnstileToken: captcha ?? undefined,
     });
 
     if (!parsed.success) {
-      setError('invalidInput');
+      setError('invalidEmail');
       return;
     }
 
@@ -64,6 +61,7 @@ export function PhoneForm({ turnstileSiteKey }: PhoneFormProps) {
         return;
       }
 
+      setEmail(parsed.data.email);
       setStage('sent');
     } catch {
       setError('generic');
@@ -86,7 +84,7 @@ export function PhoneForm({ turnstileSiteKey }: PhoneFormProps) {
       const response = await fetch('/api/auth/otp/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, code, language: locale }),
+        body: JSON.stringify({ email: email.trim().toLowerCase(), code, language: locale }),
       });
       const data = (await response.json()) as ApiResponse;
 
@@ -109,7 +107,7 @@ export function PhoneForm({ turnstileSiteKey }: PhoneFormProps) {
   if (done) {
     return (
       <p role="status" className="alert-success">
-        {t('phoneVerified')}
+        {t('emailCodeDone')}
       </p>
     );
   }
@@ -123,14 +121,14 @@ export function PhoneForm({ turnstileSiteKey }: PhoneFormProps) {
       ) : null}
 
       <form onSubmit={sendCode} noValidate className="space-y-4">
-        <DialPhone
-          id="phone"
-          label={t('phone')}
-          dial={dial}
-          number={number}
-          onDial={setDial}
-          onNumber={setNumber}
-          hint={t('phoneSubtitle')}
+        <AuthInput
+          id="otpEmail"
+          label={t('email')}
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          value={email}
+          onChange={setEmail}
         />
 
         {turnstileSiteKey ? <Turnstile siteKey={turnstileSiteKey} onToken={setCaptcha} /> : null}

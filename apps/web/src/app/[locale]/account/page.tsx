@@ -3,7 +3,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
 
 import { AuthCard } from '@/components/auth/auth-card';
-import { PhoneForm } from '@/components/auth/phone-form';
+import { EmailCodeForm } from '@/components/auth/email-code-form';
 import { SessionActions } from '@/components/auth/session-actions';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
@@ -69,28 +69,19 @@ export default async function AccountPage({ params }: AccountPageProps) {
           </div>
 
           <div>
-            <dt className="field-label">{t('phone')}</dt>
-            <dd className="mt-1 flex flex-wrap items-center gap-2">
-              {user.phone ? <span dir="ltr">{user.phone}</span> : null}
-              <Status
-                done={Boolean(user.phoneVerifiedAt)}
-                doneText={t('verified')}
-                pendingText={t('notVerified')}
-              />
-            </dd>
-          </div>
-
-          <div>
             <dt className="field-label">{t('languageLabel')}</dt>
             <dd className="mt-1">{localeNames[locale as Locale]}</dd>
           </div>
         </dl>
 
         <section className="mt-8 border-t border-secondary/40 pt-6">
-          <h2 className="text-lg font-semibold">{t('phoneTitle')}</h2>
-          <p className="mt-1 text-sm text-text/80">{t('phoneSubtitle')}</p>
+          <h2 className="text-lg font-semibold">{t('emailCodeTitle')}</h2>
+          <p className="mt-1 text-sm text-text/80">{t('emailCodeSubtitle')}</p>
           <div className="mt-4">
-            <PhoneForm turnstileSiteKey={process.env.TURNSTILE_SITE_KEY || null} />
+            <EmailCodeForm
+              initialEmail={user.email ?? ''}
+              turnstileSiteKey={process.env.TURNSTILE_SITE_KEY || null}
+            />
           </div>
         </section>
 

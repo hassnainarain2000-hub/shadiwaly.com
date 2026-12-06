@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   }
 
   const input = parsed.data;
-  const outcome = await verifyOtp(input.phone, input.code);
+  const outcome = await verifyOtp(input.email, input.code);
 
   if (outcome.result === 'locked') {
     return apiFail('codeLocked', 429);
@@ -48,22 +48,22 @@ export async function POST(request: Request) {
 
   if (session) {
     const taken = await prisma.user.findFirst({
-      where: { phone: input.phone, deletedAt: null, id: { not: session.id } },
+      where: { email: input.email, deletedAt: null, id: { not: session.id } },
       select: { id: true },
     });
 
     if (taken) {
-      return apiFail('phoneTaken', 409, 'phone');
+      return apiFail('emailTaken', 409, 'email');
     }
 
     await prisma.user.update({
       where: { id: session.id },
-      data: { phone: input.phone, phoneVerifiedAt: new Date() },
+      data: { email: input.email, emailVerifiedAt: new Date() },
     });
     await prisma.verification.create({
       data: {
         userId: session.id,
-        type: 'PHONE',
+        type: 'EMAIL',
         status: 'APPROVED',
         reviewedAt: new Date(),
       },
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
   }
 
   const existing = await prisma.user.findFirst({
-    where: { phone: input.phone, deletedAt: null },
+    where: { email: input.email, deletedAt: null },
     select: { id: true, email: true, role: true, status: true },
   });
 
@@ -86,8 +86,8 @@ export async function POST(request: Request) {
   if (!user) {
     user = await prisma.user.create({
       data: {
-        phone: input.phone,
-        phoneVerifiedAt: new Date(),
+        email: input.email,
+        emailVerifiedAt: new Date(),
         preferredLanguage: input.language,
       },
       select: { id: true, email: true, role: true, status: true },
@@ -96,13 +96,13 @@ export async function POST(request: Request) {
 
   await prisma.user.update({
     where: { id: user.id },
-    data: { phoneVerifiedAt: new Date(), lastLoginAt: new Date() },
+    data: { emailVerifiedAt: new Date(), lastLoginAt: new Date() },
   });
 
   await prisma.verification.create({
     data: {
       userId: user.id,
-      type: 'PHONE',
+      type: 'EMAIL',
       status: 'APPROVED',
       reviewedAt: new Date(),
     },

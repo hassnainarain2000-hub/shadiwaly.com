@@ -36,22 +36,22 @@ export async function POST(request: Request) {
     return apiFail('captchaFailed', 400);
   }
 
-  if (await isOtpLocked(input.phone)) {
+  if (await isOtpLocked(input.email)) {
     return apiFail('codeLocked', 429);
   }
 
-  const phoneLimit = await consumeRateLimit(
-    `otp-phone:${input.phone}`,
+  const emailLimit = await consumeRateLimit(
+    `otp-email:${input.email}`,
     AUTH_LIMITS.otpResendsPerHour,
     60 * 60,
   );
 
-  if (!phoneLimit.allowed) {
+  if (!emailLimit.allowed) {
     return apiFail('tooManyRequests', 429);
   }
 
   const user = await getSessionUser();
-  const channel = await createOtp(input.phone, user?.id ?? null, input.language);
+  const channel = await createOtp(input.email, user?.id ?? null, input.language);
 
   if (channel === 'none') {
     return apiFail('otpNotConfigured', 503);
