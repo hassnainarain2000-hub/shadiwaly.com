@@ -46,7 +46,10 @@ export async function verifyGoogleCredential(credential: string): Promise<Google
       email: payload.email.toLowerCase(),
       emailVerified: payload.email_verified === true,
     };
-  } catch {
+  } catch (error) {
+    // A swallowed error here turns every Google sign in into the same generic
+    // message, so keep the real reason in the server log.
+    console.error('[google] id token verification failed:', error instanceof Error ? error.message : error);
     return null;
   }
 }
