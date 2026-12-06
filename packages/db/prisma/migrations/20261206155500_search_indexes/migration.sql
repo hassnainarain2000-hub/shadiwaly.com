@@ -36,10 +36,12 @@ UPDATE profiles SET search_vector = search_vector;
 CREATE INDEX IF NOT EXISTS profiles_search_vector_idx
   ON profiles USING GIN (search_vector);
 
--- Typo tolerance for the single search box.
+-- Typo tolerance for the single search box. The operator class is qualified
+-- because hosted databases keep some apps in a schema of their own, and the
+-- migration connection only has that schema on its search_path.
 CREATE INDEX IF NOT EXISTS profiles_display_name_trgm_idx
-  ON profiles USING GIN (display_name gin_trgm_ops);
+  ON profiles USING GIN (display_name public.gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS profiles_city_trgm_idx
-  ON profiles USING GIN (city gin_trgm_ops);
+  ON profiles USING GIN (city public.gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS profiles_profession_trgm_idx
-  ON profiles USING GIN (profession gin_trgm_ops);
+  ON profiles USING GIN (profession public.gin_trgm_ops);
