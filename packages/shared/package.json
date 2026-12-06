@@ -5,9 +5,18 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./auth": "./src/auth/index.ts",
+    "./schemas": "./src/auth/schemas.ts",
     "./theme.css": "./src/theme.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
+    "google-auth-library": "^11.3.4",
+    "jose": "^6.3.0",
+    "otplib": "^13.6.0",
+    "zod": "^4.6.7"
   }
 }

@@ -50,6 +50,9 @@ model User {
   emailVerifiedAt   DateTime?  @map("email_verified_at") @db.Timestamptz(3)
   phoneVerifiedAt   DateTime?  @map("phone_verified_at") @db.Timestamptz(3)
   lastLoginAt       DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  // TOTP secret for admins. Users never get this field filled.
+  twoFactorSecret    String?   @map("two_factor_secret")
+  twoFactorEnabledAt DateTime? @map("two_factor_enabled_at") @db.Timestamptz(3)
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt         DateTime?  @map("deleted_at") @db.Timestamptz(3)

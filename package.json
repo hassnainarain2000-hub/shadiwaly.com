@@ -16,6 +16,7 @@
     "db:migrate": "npm run migrate --workspace @shadiwaly/db",
     "db:deploy": "npm run deploy --workspace @shadiwaly/db",
     "db:seed": "npm run seed --workspace @shadiwaly/db",
+    "db:superadmin": "npm run superadmin --workspace @shadiwaly/db",
     "db:studio": "npm run studio --workspace @shadiwaly/db"
   },
   "devDependencies": {

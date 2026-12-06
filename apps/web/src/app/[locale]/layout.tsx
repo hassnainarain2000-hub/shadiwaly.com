@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 
 import { isLocale, localeDirection, localeHtmlLang, messages } from '@shadiwaly/i18n';
 
+import { SessionRefresher } from '@/components/session-refresher';
 import { site } from '@/lib/site';
 
 import '../globals.css';
@@ -81,6 +82,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
     >
       <body className="min-h-dvh bg-background text-text antialiased">
         <NextIntlClientProvider locale={locale} messages={messages[locale]}>
+          <SessionRefresher />
           {children}
         </NextIntlClientProvider>
       </body>
