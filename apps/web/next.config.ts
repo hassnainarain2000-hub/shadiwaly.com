@@ -26,7 +26,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline' https://accounts.google.com",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://challenges.cloudflare.com",
+  "connect-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://www.googleapis.com",
   'frame-src https://challenges.cloudflare.com https://accounts.google.com',
   "object-src 'none'",
   "base-uri 'self'",
