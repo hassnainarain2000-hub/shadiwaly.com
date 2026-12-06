@@ -1,0 +1,24 @@
+{
+  "name": "shadiwaly",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace @shadiwaly/web",
+    "dev:admin": "npm run dev --workspace @shadiwaly/admin",
+    "dev:worker": "npm run dev --workspace @shadiwaly/worker",
+    "build": "npm run build --workspace @shadiwaly/web && npm run build --workspace @shadiwaly/admin",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:generate": "npm run generate --workspace @shadiwaly/db",
+    "db:migrate": "npm run migrate --workspace @shadiwaly/db",
+    "db:deploy": "npm run deploy --workspace @shadiwaly/db",
+    "db:seed": "npm run seed --workspace @shadiwaly/db",
+    "db:studio": "npm run studio --workspace @shadiwaly/db"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

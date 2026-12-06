@@ -1,0 +1,732 @@
+// Shadiwaly database schema (PRD Step 3).
+//
+// Rules that apply to every table:
+//   id           UUID primary key
+//   timestamps   stored in UTC (timestamptz)
+//   soft delete  deleted_at on user facing data
+//   encrypted    phone, WhatsApp and email are stored encrypted by the app
+//   audit        every admin change is written to audit_logs
+//
+// Search indexes on profiles (tsvector, pg_trgm) are created in the
+// search_indexes migration because Prisma cannot express operator classes.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Accounts and sessions
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  USER
+  MODERATOR
+  ADMIN
+  SUPERADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+  DELETED
+}
+
+model User {
+  id                String     @id @default(uuid()) @db.Uuid
+  email             String?    @unique
+  phone             String?    @unique
+  passwordHash      String?    @map("password_hash")
+  googleSub         String?    @unique @map("google_sub")
+  role              UserRole   @default(USER)
+  status            UserStatus @default(ACTIVE)
+  preferredLanguage String     @default("en") @map("preferred_language")
+  countryCode       String?    @map("country_code")
+  emailVerifiedAt   DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  phoneVerifiedAt   DateTime?  @map("phone_verified_at") @db.Timestamptz(3)
+  lastLoginAt       DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  refreshTokens         RefreshToken[]
+  profiles              Profile[]       @relation("ProfileOwner")
+  verifications         Verification[]  @relation("VerificationUser")
+  verificationsReviewed Verification[]  @relation("VerificationReviewer")
+  shortlists            Shortlist[]
+  contactUnlocks        ContactUnlock[]
+  savedSearches         SavedSearch[]
+  notifications         Notification[]
+  consentsGiven         Consent[]       @relation("ConsentUser")
+  consentsRecorded      Consent[]       @relation("ConsentRecorder")
+  blocksMade            Block[]         @relation("BlockOwner")
+  blocksReceived        Block[]         @relation("BlockTarget")
+  reportsMade           Report[]        @relation("ReportReporter")
+  reportsHandled        Report[]        @relation("ReportHandler")
+  mediaAssets           MediaAsset[]
+  siteSettingsUpdated   SiteSetting[]
+  auditLogs             AuditLog[]
+
+  @@index([status, deletedAt])
+  @@index([role])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  familyId  String    @map("family_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  device    String?
+  ip        String?
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// Profiles
+// ---------------------------------------------------------------------------
+
+enum ProfileFor {
+  SELF
+  SON
+  DAUGHTER
+  BROTHER
+  SISTER
+  RELATIVE
+  FRIEND
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum MaritalStatus {
+  NEVER_MARRIED
+  DIVORCED
+  WIDOWED
+  SEPARATED
+  SECOND_MARRIAGE
+}
+
+enum PhotoPrivacy {
+  PUBLIC
+  BLURRED
+  ON_REQUEST
+}
+
+enum ContactMode {
+  DIRECT
+  VIA_ADMIN
+}
+
+enum ProfileStatus {
+  DRAFT
+  PENDING
+  LIVE
+  REJECTED
+  PAUSED
+  MARRIED
+  REMOVED
+}
+
+model Profile {
+  id                String  @id @default(uuid()) @db.Uuid
+  profileNumber     Int     @unique @default(autoincrement()) @map("profile_number")
+  ownerUserId       String  @map("owner_user_id") @db.Uuid
+  createdByAdmin    Boolean @default(false) @map("created_by_admin")
+  sourceChannel     String? @map("source_channel")
+  sourceContactName String? @map("source_contact_name")
+  callVerified      Boolean @default(false) @map("call_verified")
+  callVerifiedNote  String? @map("call_verified_note")
+
+  profileFor         ProfileFor    @default(SELF) @map("profile_for")
+  gender             Gender
+  displayName        String        @map("display_name")
+  dateOfBirth        DateTime      @map("date_of_birth") @db.Date
+  maritalStatus      MaritalStatus @map("marital_status")
+  heightCm           Int           @map("height_cm")
+  religion           String
+  sect               String?
+  caste              String?
+  motherTongue       String        @map("mother_tongue")
+  country            String
+  state              String?
+  city               String
+  nationality        String?
+  educationLevel     String        @map("education_level")
+  educationDetail    String?       @map("education_detail")
+  profession         String
+  incomeRange        String?       @map("income_range")
+  incomeHidden       Boolean       @default(false) @map("income_hidden")
+  familyType         String?       @map("family_type")
+  familyStatus       String?       @map("family_status")
+  siblings           String?
+  fatherOccupation   String?       @map("father_occupation")
+  about              String
+  partnerPreferences Json          @default("{}") @map("partner_preferences")
+
+  photoPrivacy PhotoPrivacy  @default(BLURRED) @map("photo_privacy")
+  contactMode  ContactMode   @default(DIRECT) @map("contact_mode")
+  status       ProfileStatus @default(DRAFT)
+  rejectReason String?       @map("reject_reason")
+  slug         String
+
+  featuredUntil    DateTime? @map("featured_until") @db.Timestamptz(3)
+  viewCount        Int       @default(0) @map("view_count")
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz(3)
+  lastConfirmedAt  DateTime? @map("last_confirmed_at") @db.Timestamptz(3)
+  nextConfirmDueAt DateTime? @map("next_confirm_due_at") @db.Timestamptz(3)
+
+  // Maintained by the profiles_search_vector_trigger trigger.
+  searchVector Unsupported("tsvector")? @map("search_vector")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  owner             User            @relation("ProfileOwner", fields: [ownerUserId], references: [id])
+  contact           ProfileContact?
+  photos            ProfilePhoto[]
+  interestsSent     Interest[]      @relation("InterestFrom")
+  interestsReceived Interest[]      @relation("InterestTo")
+  shortlists        Shortlist[]
+  contactUnlocks    ContactUnlock[]
+  verifications     Verification[]
+  consents          Consent[]
+  reports           Report[]
+
+  @@index([ownerUserId])
+  @@index([status, deletedAt])
+  @@index([status, gender, country, city, maritalStatus])
+  @@index([city])
+  @@index([caste])
+  @@index([profession])
+  @@index([religion])
+  @@index([dateOfBirth])
+  @@index([educationLevel])
+  @@index([slug])
+  @@index([featuredUntil, publishedAt])
+  @@index([nextConfirmDueAt])
+  @@map("profiles")
+}
+
+model ProfileContact {
+  id                     String   @id @default(uuid()) @db.Uuid
+  profileId              String   @unique @map("profile_id") @db.Uuid
+  phoneEncrypted         String?  @map("phone_encrypted")
+  whatsappEncrypted      String?  @map("whatsapp_encrypted")
+  emailEncrypted         String?  @map("email_encrypted")
+  guardianName           String?  @map("guardian_name")
+  guardianRelation       String?  @map("guardian_relation")
+  guardianPhoneEncrypted String?  @map("guardian_phone_encrypted")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("profile_contacts")
+}
+
+enum PhotoStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model ProfilePhoto {
+  id           String      @id @default(uuid()) @db.Uuid
+  profileId    String      @map("profile_id") @db.Uuid
+  storageKey   String      @map("storage_key")
+  blurredKey   String?     @map("blurred_key")
+  isPrimary    Boolean     @default(false) @map("is_primary")
+  status       PhotoStatus @default(PENDING)
+  rejectReason String?     @map("reject_reason")
+  sortOrder    Int         @default(0) @map("sort_order")
+  width        Int?
+  height       Int?
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime?   @map("deleted_at") @db.Timestamptz(3)
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, sortOrder])
+  @@index([status])
+  @@map("profile_photos")
+}
+
+// ---------------------------------------------------------------------------
+// Verification and trust score
+// ---------------------------------------------------------------------------
+
+enum VerificationType {
+  EMAIL
+  PHONE
+  WHATSAPP
+  ID_DOCUMENT
+  SELFIE
+  PHOTO_MATCH
+  EDUCATION
+  PROFESSION
+  GUARDIAN_PHONE
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+model Verification {
+  id             String             @id @default(uuid()) @db.Uuid
+  userId         String             @map("user_id") @db.Uuid
+  profileId      String?            @map("profile_id") @db.Uuid
+  type           VerificationType
+  status         VerificationStatus @default(PENDING)
+  reviewerId     String?            @map("reviewer_id") @db.Uuid
+  rejectReason   String?            @map("reject_reason")
+  idHash         String?            @map("id_hash")
+  docStorageKey  String?            @map("doc_storage_key")
+  docDeleteAfter DateTime?          @map("doc_delete_after") @db.Timestamptz(3)
+  reviewedAt     DateTime?          @map("reviewed_at") @db.Timestamptz(3)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User     @relation("VerificationUser", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer User?    @relation("VerificationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  profile  Profile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([profileId])
+  @@index([status, type, createdAt])
+  @@index([idHash])
+  @@index([docDeleteAfter])
+  @@map("verifications")
+}
+
+// ---------------------------------------------------------------------------
+// Interest, shortlist and contact unlocks
+// ---------------------------------------------------------------------------
+
+enum InterestStatus {
+  SENT
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+model Interest {
+  id            String         @id @default(uuid()) @db.Uuid
+  fromProfileId String         @map("from_profile_id") @db.Uuid
+  toProfileId   String         @map("to_profile_id") @db.Uuid
+  status        InterestStatus @default(SENT)
+  message       String?
+  respondedAt   DateTime?      @map("responded_at") @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  fromProfile Profile @relation("InterestFrom", fields: [fromProfileId], references: [id], onDelete: Cascade)
+  toProfile   Profile @relation("InterestTo", fields: [toProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([fromProfileId, toProfileId])
+  @@index([fromProfileId, createdAt])
+  @@index([toProfileId, status])
+  @@map("interests")
+}
+
+model Shortlist {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  profileId String   @map("profile_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, profileId])
+  @@index([profileId])
+  @@map("shortlists")
+}
+
+model ContactUnlock {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  profileId  String   @map("profile_id") @db.Uuid
+  unlockedAt DateTime @default(now()) @map("unlocked_at") @db.Timestamptz(3)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([userId, unlockedAt])
+  @@index([profileId])
+  @@map("contact_unlocks")
+}
+
+// ---------------------------------------------------------------------------
+// Blog, pages and site content
+// ---------------------------------------------------------------------------
+
+enum BlogStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+model BlogPost {
+  id           String     @id @default(uuid()) @db.Uuid
+  status       BlogStatus @default(DRAFT)
+  authorId     String?    @map("author_id") @db.Uuid
+  coverImage   String?    @map("cover_image")
+  publishedAt  DateTime?  @map("published_at") @db.Timestamptz(3)
+  scheduledFor DateTime?  @map("scheduled_for") @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  translations BlogPostTranslation[]
+
+  @@index([status, publishedAt])
+  @@index([scheduledFor])
+  @@map("blog_posts")
+}
+
+model BlogPostTranslation {
+  id              String     @id @default(uuid()) @db.Uuid
+  postId          String     @map("post_id") @db.Uuid
+  language        String
+  title           String
+  slug            String
+  excerpt         String?
+  content         String
+  metaTitle       String?    @map("meta_title")
+  metaDescription String?    @map("meta_description")
+  ogImage         String?    @map("og_image")
+  status          BlogStatus @default(DRAFT)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  post BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, language])
+  @@unique([language, slug])
+  @@index([status])
+  @@map("blog_post_translations")
+}
+
+model Page {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String
+  language  String
+  content   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([key, language])
+  @@map("pages")
+}
+
+model SiteSetting {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  value       Json
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("site_settings")
+}
+
+enum LookupType {
+  RELIGION
+  SECT
+  CASTE
+  EDUCATION
+  PROFESSION
+  MOTHER_TONGUE
+  INCOME_RANGE
+  FAMILY_TYPE
+  FAMILY_STATUS
+}
+
+model LookupOption {
+  id         String     @id @default(uuid()) @db.Uuid
+  type       LookupType
+  code       String
+  labels     Json
+  parentCode String?    @map("parent_code")
+  isActive   Boolean    @default(true) @map("is_active")
+  sortOrder  Int        @default(0) @map("sort_order")
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([type, code])
+  @@index([type, isActive, sortOrder])
+  @@index([parentCode])
+  @@map("lookup_options")
+}
+
+model GeoCountry {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  names     Json
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  cities GeoCity[]
+
+  @@index([isActive, sortOrder])
+  @@map("geo_countries")
+}
+
+model GeoCity {
+  id          String   @id @default(uuid()) @db.Uuid
+  countryCode String   @map("country_code")
+  code        String
+  names       Json
+  isActive    Boolean  @default(true) @map("is_active")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  country GeoCountry @relation(fields: [countryCode], references: [code], onDelete: Cascade)
+
+  @@unique([countryCode, code])
+  @@index([countryCode, isActive, sortOrder])
+  @@map("geo_cities")
+}
+
+// ---------------------------------------------------------------------------
+// Reports, blocks, consents, notifications, audit
+// ---------------------------------------------------------------------------
+
+enum ReportReason {
+  FAKE_PROFILE
+  WRONG_PHOTO
+  HARASSMENT
+  MONEY_SCAM
+  UNDERAGE
+  DUPLICATE
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWING
+  RESOLVED
+  DISMISSED
+}
+
+model Report {
+  id           String       @id @default(uuid()) @db.Uuid
+  reporterId   String?      @map("reporter_id") @db.Uuid
+  profileId    String       @map("profile_id") @db.Uuid
+  reason       ReportReason
+  details      String?
+  evidenceKeys Json?        @map("evidence_keys")
+  status       ReportStatus @default(OPEN)
+  handledById  String?      @map("handled_by_id") @db.Uuid
+  handledAt    DateTime?    @map("handled_at") @db.Timestamptz(3)
+  actionTaken  String?      @map("action_taken")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  reporter  User?   @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  handledBy User?   @relation("ReportHandler", fields: [handledById], references: [id], onDelete: SetNull)
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([profileId])
+  @@map("reports")
+}
+
+model Block {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  blockedUserId String   @map("blocked_user_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user        User @relation("BlockOwner", fields: [userId], references: [id], onDelete: Cascade)
+  blockedUser User @relation("BlockTarget", fields: [blockedUserId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, blockedUserId])
+  @@index([blockedUserId])
+  @@map("blocks")
+}
+
+enum ConsentType {
+  PROFILE_UPLOAD
+  PHOTO_USE
+  TERMS
+  PRIVACY
+}
+
+model Consent {
+  id           String      @id @default(uuid()) @db.Uuid
+  userId       String?     @map("user_id") @db.Uuid
+  profileId    String?     @map("profile_id") @db.Uuid
+  type         ConsentType
+  version      String
+  acceptedAt   DateTime    @default(now()) @map("accepted_at") @db.Timestamptz(3)
+  ip           String?
+  evidenceKey  String?     @map("evidence_key")
+  recordedById String?     @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user       User?    @relation("ConsentUser", fields: [userId], references: [id], onDelete: SetNull)
+  recordedBy User?    @relation("ConsentRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  profile    Profile? @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, type])
+  @@index([userId, type])
+  @@map("consents")
+}
+
+enum NotificationType {
+  INTEREST_RECEIVED
+  INTEREST_ACCEPTED
+  INTEREST_DECLINED
+  PROFILE_APPROVED
+  PROFILE_REJECTED
+  VERIFICATION_RESULT
+  PROFILE_CONFIRM_REQUEST
+  SYSTEM
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  payload   Json
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @map("actor_id") @db.Uuid
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  before    Json?
+  after     Json?
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------------------
+// Admin supporting tables: media, 404 log, redirects, saved searches, inbox
+// ---------------------------------------------------------------------------
+
+model MediaAsset {
+  id           String    @id @default(uuid()) @db.Uuid
+  storageKey   String    @unique @map("storage_key")
+  mimeType     String    @map("mime_type")
+  sizeBytes    Int       @map("size_bytes")
+  width        Int?
+  height       Int?
+  alt          Json      @default("{}")
+  uploadedById String?   @map("uploaded_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("media_assets")
+}
+
+model NotFoundLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  path       String   @unique
+  referrer   String?
+  userAgent  String?  @map("user_agent")
+  hitCount   Int      @default(1) @map("hit_count")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([lastSeenAt])
+  @@map("not_found_logs")
+}
+
+model RedirectRule {
+  id         String   @id @default(uuid()) @db.Uuid
+  fromPath   String   @unique @map("from_path")
+  toPath     String   @map("to_path")
+  statusCode Int      @default(301) @map("status_code")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([isActive])
+  @@map("redirect_rules")
+}
+
+model SavedSearch {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  name           String?
+  filters        Json
+  alertsEnabled  Boolean   @default(false) @map("alerts_enabled")
+  lastNotifiedAt DateTime? @map("last_notified_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("saved_searches")
+}
+
+enum ContactMessageStatus {
+  NEW
+  READ
+  REPLIED
+  ARCHIVED
+}
+
+model ContactMessage {
+  id        String               @id @default(uuid()) @db.Uuid
+  name      String
+  email     String
+  message   String
+  language  String               @default("en")
+  ip        String?
+  status    ContactMessageStatus @default(NEW)
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("contact_messages")
+}

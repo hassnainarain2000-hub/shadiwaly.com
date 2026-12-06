@@ -1,0 +1,30 @@
+{
+  "meta": {
+    "title": "Find your life partner",
+    "description": "Shadiwaly is a rishta listing site for every religion. Upload your own profile, search with filters and send interest. Families can upload a profile too."
+  },
+  "nav": {
+    "language": "Language",
+    "skipToContent": "Skip to content"
+  },
+  "hero": {
+    "eyebrow": "Rishta for every religion",
+    "title": "Find your life partner",
+    "subtitle": "A simple rishta platform for every religion. Upload your own profile, search with filters, and send interest when you like someone.",
+    "cta": "How it works"
+  },
+  "how": {
+    "title": "Three steps",
+    "subtitle": "You stay in control of your photo and your contact details.",
+    "step1Title": "Upload your profile",
+    "step1Body": "Eight short screens. Every screen saves on its own.",
+    "step2Title": "Search with filters",
+    "step2Body": "Religion, city, education, age and more. Plus one search box for anything.",
+    "step3Title": "Send interest",
+    "step3Body": "Contact opens for both sides only after interest is accepted."
+  },
+  "footer": {
+    "tagline": "Shaadi ke liye, har mazhab ke liye.",
+    "rights": "All rights reserved."
+  }
+}

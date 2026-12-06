@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+@import '../../../../packages/shared/src/theme.css';
+
+@source '../../../../packages/shared/src';
+
+@theme inline {
+  --color-primary: var(--color-primary);
+  --color-primary-soft: var(--color-primary-soft);
+  --color-secondary: var(--color-secondary);
+  --color-secondary-soft: var(--color-secondary-soft);
+  --color-accent: var(--color-accent);
+  --color-background: var(--color-background);
+  --color-surface: var(--color-white);
+  --color-text: var(--color-text);
+  --color-danger: var(--color-status-error);
+  --color-success: var(--color-status-success);
+
+  --radius-card: 12px;
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    line-height: 1.6;
+  }
+
+  h1,
+  h2 {
+    color: var(--color-accent);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-secondary);
+    outline-offset: 2px;
+  }
+}

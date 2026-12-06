@@ -1,0 +1,46 @@
+/*
+ * Shadiwaly brand tokens.
+ * Four brand colours plus white and one dark text colour. No blue, no purple.
+ * Change a theme by editing the first eight variables of its block only.
+ */
+
+:root {
+  --color-primary: #b83255;
+  --color-secondary: #c9a24b;
+  --color-accent: #4a1424;
+  --color-background: #fff4f1;
+  --color-white: #ffffff;
+  --color-text: #2b1218;
+  --color-status-error: #e05252;
+  --color-status-success: #3fa36b;
+
+  --color-primary-hover: color-mix(in srgb, var(--color-primary) 90%, black);
+  --color-primary-soft: color-mix(in srgb, var(--color-primary) 10%, white);
+  --color-secondary-soft: color-mix(in srgb, var(--color-secondary) 20%, white);
+  --color-accent-overlay: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  --color-accent-soft: color-mix(in srgb, var(--color-accent) 8%, white);
+}
+
+/* Palette B */
+[data-theme='coral-sunset'] {
+  --color-primary: #c93b34;
+  --color-secondary: #f2a65a;
+  --color-accent: #5c1f1f;
+  --color-background: #fff6ee;
+  --color-white: #ffffff;
+  --color-text: #2b1414;
+  --color-status-error: #e05252;
+  --color-status-success: #3fa36b;
+}
+
+/* Palette C */
+[data-theme='dusty-rose-gold'] {
+  --color-primary: #a8475e;
+  --color-secondary: #d9a79a;
+  --color-accent: #3e1f2b;
+  --color-background: #fbf1ee;
+  --color-white: #ffffff;
+  --color-text: #2a171d;
+  --color-status-error: #e05252;
+  --color-status-success: #3fa36b;
+}
